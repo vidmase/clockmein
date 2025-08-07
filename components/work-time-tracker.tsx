@@ -17,6 +17,8 @@ import { Progress } from "@/components/ui/progress"
 import { 
   getWeekBoundaries,
   calculateWeeklyHours,
+  calculateLastMonthHours,
+  calculateCurrentMonthHours,
   formatHoursAndMinutes
 } from "@/lib/time-calculations"
 import { CalendarSidebar } from "@/components/calendar-sidebar"
@@ -38,9 +40,30 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
-import { DateRange } from "react-day-picker"
+import { DateRange } from "@/lib/time-calculations"
 import { Pagination } from "@/components/ui/pagination"
-import { TimeEntry } from "@/types/time-entry"
+import { PDFDateSelectionDialog } from "@/components/pdf-date-selection-dialog"
+
+
+interface TimeEntry {
+  id: string
+  user_id: string
+  date: string
+  start_time: string
+  end_time: string
+  description: string
+  duration: string
+  break_time: number
+  project_id?: string
+  project?: {
+    id: string
+    name: string
+    client: string
+    color: string
+  }
+  tags?: string[]
+  status?: 'active' | 'completed'
+}
 
 const timeEntrySchema = z.object({
   date: z.string(),
@@ -48,7 +71,6 @@ const timeEntrySchema = z.object({
   end_time: z.string(),
   break_time: z.string().default("0"),
   description: z.string().optional(),
-  project_id: z.string().optional(),
 })
 
 export function WorkTimeTracker() {
@@ -56,12 +78,13 @@ export function WorkTimeTracker() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null)
   const { user } = useAuth()
-  const { addTimeEntry, getTimeEntries, deleteTimeEntry } = useTimeEntries()
+  const { addTimeEntry, getTimeEntries, updateTimeEntry, deleteTimeEntry } = useTimeEntries()
   const [entryToDelete, setEntryToDelete] = useState<TimeEntry | null>(null)
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined)
   const [currentPage, setCurrentPage] = useState(1)
   const entriesPerPage = 7
   const [selectedRangeHours, setSelectedRangeHours] = useState(0)
+  const [isPDFDialogOpen, setIsPDFDialogOpen] = useState(false)
 
   const today = new Date()
   const weekStart = new Date(today)
@@ -83,22 +106,14 @@ export function WorkTimeTracker() {
   lastMonth.setMonth(lastMonth.getMonth() - 1)
 
   const filteredEntries = useMemo(() => {
-    if (!dateRange || !dateRange.from) {
-      return timeEntries
-    }
-
-    const from = dateRange.from
-    const to = dateRange.to
+    if (!dateRange?.from) return timeEntries
 
     return timeEntries.filter(entry => {
       const entryDate = new Date(entry.date)
-      if (to) {
-        // Range selection
-        return entryDate >= from && entryDate <= to
-      } else {
-        // Single day selection
-        return entryDate.toDateString() === from.toDateString()
+      if (dateRange.to) {
+        return isWithinInterval(entryDate, { start: dateRange.from, end: dateRange.to })
       }
+      return format(entryDate, 'yyyy-MM-dd') === format(dateRange.from, 'yyyy-MM-dd')
     })
   }, [timeEntries, dateRange])
 
@@ -165,7 +180,7 @@ export function WorkTimeTracker() {
 
   const onSubmit = async (data: z.infer<typeof timeEntrySchema>) => {
     try {
-      const duration = calculateDuration(data.start_time, data.end_time, data.break_time)
+      const duration = calculateDuration(data.start_time, data.end_time, parseInt(data.break_time))
       
       const entryData = {
         date: data.date,
@@ -245,7 +260,7 @@ export function WorkTimeTracker() {
     }, 0)
 
     const uniqueDays = new Set(weekEntries.map(entry => entry.date)).size
-    return uniqueDays > 0 ? totalHours / uniqueDays : 0
+    return uniqueDays > 0 ? Number((totalHours / uniqueDays).toFixed(2)) : 0
   }
 
   const getEntriesThisWeek = () => {
@@ -279,7 +294,7 @@ export function WorkTimeTracker() {
       return total + (parseInt(hours) + minutes / 60)
     }, 0)
 
-    return totalHours
+    return totalHours.toFixed(2)
   }
 
   const calculateWeeklyProgress = (entries: TimeEntry[]) => {
@@ -292,7 +307,7 @@ export function WorkTimeTracker() {
     const weeklyGoal = 40 // Assuming a weekly goal of 40 hours
     const weeklyHours = calculateWeeklyHours(entries)
     const remainingHours = weeklyGoal - weeklyHours
-    return remainingHours
+    return remainingHours.toFixed(2)
   }
 
   const getCurrentProject = (entries: TimeEntry[]) => {
@@ -330,7 +345,7 @@ export function WorkTimeTracker() {
       return total + ((totalMinutes - breakTime) / 60)
     }, 0)
 
-    return projectDuration
+    return projectDuration.toFixed(2)
   }
 
   const calculateProductivityScore = (entries: TimeEntry[]) => {
@@ -369,7 +384,7 @@ export function WorkTimeTracker() {
     const productivityScore = (effectiveWorkMinutes / targetMinutes) * 100
     
     // Cap at 100% and ensure positive
-    return Math.min(Math.max(productivityScore, 0), 100)
+    return Math.min(Math.max(productivityScore, 0), 100).toFixed(2)
   }
 
   const calculateNextBreak = (entries: TimeEntry[]) => {
@@ -430,7 +445,7 @@ export function WorkTimeTracker() {
     }, 0)
 
     const breakProgress = (totalBreakDuration / totalWorkDuration) * 100
-    return breakProgress
+    return breakProgress.toFixed(2)
   }
 
   const calculateTodayHours = (entries: TimeEntry[]) => {
@@ -444,13 +459,13 @@ export function WorkTimeTracker() {
       
       const breakTime = entry.break_time || 0
       return total + ((totalMinutes - breakTime) / 60)
-    }, 0)
+    }, 0).toFixed(2)
   } // Calculate hours worked today
 
   const calculateDailyProgress = (entries: TimeEntry[]) => {
     const dailyGoal = 8 // Standard 8-hour workday
     const todayHours = calculateTodayHours(entries)
-    return Math.min((todayHours / dailyGoal) * 100, 100)
+    return Math.min((parseFloat(todayHours) / dailyGoal) * 100, 100)
   } // Calculate progress towards daily goal
 
   const handleDeleteClick = (entry: TimeEntry) => {
@@ -492,7 +507,7 @@ export function WorkTimeTracker() {
       return total + (diff - breakTime)
     }, 0)
 
-    return totalMinutes / 60
+    return (totalMinutes / 60).toFixed(2)
   }
 
   const getLastWeekDateRange = () => {
@@ -605,7 +620,7 @@ export function WorkTimeTracker() {
       const [hours, minutesPart] = entry.duration.split('h ')
       const minutes = parseInt(minutesPart.replace('m', ''))
       return total + (parseInt(hours) + minutes / 60)
-    }, 0)
+    }, 0).toFixed(2)
   }
 
   const getWorkingDaysInCurrentMonth = () => {
@@ -681,17 +696,14 @@ export function WorkTimeTracker() {
   }
 
   const calculateSelectedRangeHours = (entries: TimeEntry[], dateRange: DateRange | undefined) => {
-    if (!dateRange || !dateRange.from) return 0
-
-    const from = dateRange.from
-    const to = dateRange.to
+    if (!dateRange?.from) return 0
 
     const filteredEntries = entries.filter(entry => {
       const entryDate = new Date(entry.date)
-      if (to) {
-        return entryDate >= from && entryDate <= to
+      if (dateRange.to) {
+        return entryDate >= dateRange.from && entryDate <= dateRange.to
       }
-      return entryDate.toDateString() === from.toDateString()
+      return entryDate.toDateString() === dateRange.from.toDateString()
     })
 
     return filteredEntries.reduce((total, entry) => {
@@ -798,7 +810,7 @@ export function WorkTimeTracker() {
               <CardContent className="p-3 pt-1 flex-grow flex flex-col justify-between">
                 <div>
                   <div className="text-xl font-bold text-blue-900">
-                    {calculateWeeklyHours(filteredEntries).toFixed(1)}h
+                    {calculateWeeklyHours(filteredEntries)}h
                   </div>
                   <Progress 
                     value={calculateWeeklyProgress(filteredEntries)} 
@@ -823,7 +835,7 @@ export function WorkTimeTracker() {
               <CardContent className="p-3 pt-1 flex-grow flex flex-col justify-between">
                 <div>
                   <div className="text-2xl font-bold text-amber-900">
-                    {calculateLastWeekHours(filteredEntries).toFixed(1)}h
+                    {calculateLastWeekHours(filteredEntries)}h
                   </div>
                   <Progress 
                     value={calculateLastWeekHours(filteredEntries) / (8 * getWorkingDaysLastWeek()) * 100} 
@@ -848,7 +860,7 @@ export function WorkTimeTracker() {
               <CardContent className="p-4 pt-2 flex-grow flex flex-col justify-between">
                 <div>
                   <div className="text-2xl font-bold text-purple-900">
-                    {calculateCurrentMonthHours(filteredEntries).toFixed(1)}h
+                    {calculateCurrentMonthHours(filteredEntries)}h
                   </div>
                   <Progress 
                     value={calculateCurrentMonthHours(filteredEntries) / (8 * getWorkingDaysInCurrentMonth()) * 100} 
@@ -873,7 +885,7 @@ export function WorkTimeTracker() {
               <CardContent className="p-4 pt-2 flex-grow flex flex-col justify-between">
                 <div>
                   <div className="text-2xl font-bold text-violet-900">
-                    {calculateLastMonthHours(filteredEntries).toFixed(1)}h
+                    {calculateLastMonthHours(filteredEntries)}h
                   </div>
                   <Progress 
                     value={calculateLastMonthHours(filteredEntries) / (8 * getWorkingDaysLastMonth()) * 100} 
@@ -888,7 +900,7 @@ export function WorkTimeTracker() {
           </div>
 
           <div className="h-full">
-            <Card className="group relative overflow-hidden card-3d border-none bg-gradient-to-br from-emerald-50 to-white h-null flex flex-col">
+            <Card className="group relative overflow-hidden card-3d border-none bg-gradient-to-br from-emerald-50 to-white h-full flex flex-col">
               <CardHeader className="flex flex-row items-center justify-between p-4 pb-2 space-y-0 flex-shrink-0">
                 <CardTitle className="text-sm font-medium text-emerald-900/80 line-clamp-1">Daily Average</CardTitle>
                 <Target className="h-4 w-4 text-emerald-600 flex-shrink-0" />
@@ -946,6 +958,14 @@ export function WorkTimeTracker() {
 
         <div className="mt-6">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mb-4 px-3">
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto bg-indigo-600 text-white hover:bg-indigo-700"
+              onClick={() => setIsPDFDialogOpen(true)}
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              Generate PDF
+            </Button>
             <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto bg-primary hover:bg-primary/90">
               <Plus className="h-4 w-4 mr-2" />
               Add Entry
@@ -971,29 +991,28 @@ export function WorkTimeTracker() {
                       </span>
                     </div>
                     <div className="text-indigo-600 font-bold mt-2 sm:mt-0">
-                      {calculateDuration(entry.start_time, entry.end_time, (entry.break_time || 0).toString())}
+                      {calculateDuration(entry.start_time, entry.end_time, entry.break_time || 0)}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-4 text-xs mt-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Start:</span>
+                  <div className="grid grid-cols-3 gap-2 text-xs mt-3">
+                    <div className="flex flex-col items-start">
+                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Start</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-green-100 text-green-700 px-2 py-0.5 font-semibold">
                         {entry.start_time.split(':').slice(0, 2).join(':')}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-400">End:</span>
+                    <div className="flex flex-col items-start">
+                      <span className="text-[10px] uppercase tracking-wide text-slate-400">End</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-red-100 text-red-700 px-2 py-0.5 font-semibold">
                         {entry.end_time.split(':').slice(0, 2).join(':')}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Break:</span>
+                    <div className="flex flex-col items-start">
+                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Break</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 font-semibold">{entry.break_time}m</span>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-end gap-2 mt-3">
+                    <div className="flex items-center justify-end gap-2 col-span-3 mt-3">
                       <Button
                         variant="ghost"
                         size="icon"
@@ -1108,7 +1127,7 @@ export function WorkTimeTracker() {
                           {calculateDuration(
                             entry.start_time,
                             entry.end_time,
-                            (entry.break_time || 0).toString()
+                            entry.break_time || 0
                           )}
                         </TableCell>
                         <TableCell className="text-right pr-6 py-3">
@@ -1280,6 +1299,11 @@ export function WorkTimeTracker() {
         </DialogContent>
       </Dialog>
 
+      <PDFDateSelectionDialog
+        open={isPDFDialogOpen}
+        onOpenChange={setIsPDFDialogOpen}
+        timeEntries={timeEntries}
+      />
     </div>
   )
 }
