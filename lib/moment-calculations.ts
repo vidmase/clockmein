@@ -1,5 +1,5 @@
 import moment from 'moment-business-days'
-import { TimeEntry } from '@/components/work-time-tracker'
+import { TimeEntry } from '@/types/time-entry'
 
 // Initialize moment-business-days with weekend configuration
 moment.updateLocale('en', {

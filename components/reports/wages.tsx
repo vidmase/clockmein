@@ -12,8 +12,11 @@ import { format, subMonths, startOfMonth, endOfMonth, differenceInHours, getWeek
 import { useState, useEffect } from "react"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Employee } from "@/services/employee-service"
+import { PaymentDetails, calculateMonthlyPayment } from "@/lib/payment-calculations"
 
 interface WagesProps {
+  employee: Employee | null
   timeEntries?: TimeEntry[]
   date: {
     from: Date
@@ -23,7 +26,7 @@ interface WagesProps {
   onPayslipGenerated: (payslip: any) => void
 }
 
-export function Wages({ timeEntries, date, paymentDetails: currentPaymentDetails, onPayslipGenerated }: WagesProps) {
+export function Wages({ timeEntries, date, paymentDetails: currentPaymentDetails, onPayslipGenerated, employee }: WagesProps) {
   const [selectedMonth, setSelectedMonth] = useState<Date>(date.from)
   const [monthlyPayslips, setMonthlyPayslips] = useState<any[]>([])
   const [calculatedPaymentDetails, setCalculatedPaymentDetails] = useState<PaymentDetails | null>(null)
@@ -36,32 +39,31 @@ export function Wages({ timeEntries, date, paymentDetails: currentPaymentDetails
     
     // Calculate payment details for selected month
     const filteredEntries = timeEntries.filter(entry => {
-      const entryDate = new Date(entry.startTime)
+      const entryDate = new Date(entry.start_time)
       return format(entryDate, 'yyyy-MM') === format(selectedMonth, 'yyyy-MM')
     })
     
     const weeklyHours = filteredEntries.reduce((acc: number[], entry) => {
-      const weekNumber = getWeek(new Date(entry.startTime))
-      const hours = differenceInHours(new Date(entry.endTime), new Date(entry.startTime))
+      const weekNumber = getWeek(new Date(entry.start_time))
+      const hours = differenceInHours(new Date(entry.end_time), new Date(entry.start_time))
       acc[weekNumber] = (acc[weekNumber] || 0) + hours
       return acc
     }, [])
 
-    const details = calculateMonthlyPayment(weeklyHours, selectedMonth)
+    if (!employee) return
+    const details = calculateMonthlyPayment(weeklyHours, selectedMonth, employee)
     
     setCalculatedPaymentDetails({
-      standardHours: details.standardHours.toFixed(1),
-      overtimeHours: details.overtimeHours.toFixed(1),
-      standardPay: details.standardPay.toFixed(2),
-      overtimePay: details.overtimePay.toFixed(2),
-      totalGrossPay: details.totalGrossPay.toFixed(2),
-      incomeTax: details.incomeTax.toFixed(2),
-      niContribution: details.niContribution.toFixed(2),
-      pensionContribution: details.pensionContribution.toFixed(2),
-      finalNetPay: details.finalNetPay.toFixed(2),
-      taxPeriod: details.taxPeriod,
-      taxYear: details.taxYear,
-      taxCode: '1257L'
+      ...details,
+      standardHours: details.standardHours,
+      overtimeHours: details.overtimeHours,
+      standardPay: details.standardPay,
+      overtimePay: details.overtimePay,
+      totalGrossPay: details.totalGrossPay,
+      incomeTax: details.incomeTax,
+      niContribution: details.niContribution,
+      pensionContribution: details.pensionContribution,
+      finalNetPay: details.finalNetPay,
     })
   }, [timeEntries, selectedMonth])
 
@@ -116,7 +118,7 @@ export function Wages({ timeEntries, date, paymentDetails: currentPaymentDetails
     } else {
       toast({
         title: "Error",
-        description: error || "Failed to generate payslip",
+        description: error?.message || "Failed to generate payslip",
         variant: "destructive",
       })
     }
@@ -144,12 +146,12 @@ export function Wages({ timeEntries, date, paymentDetails: currentPaymentDetails
 
     // Calculate hours and payment details
     const monthEntries = timeEntries?.filter(entry => {
-      const entryDate = new Date(entry.startTime)
+      const entryDate = new Date(entry.start_time)
       return format(entryDate, 'yyyy-MM') === format(lastMonth, 'yyyy-MM')
     })
 
     const totalHours = monthEntries?.reduce((total, entry) => {
-      return total + differenceInHours(new Date(entry.endTime), new Date(entry.startTime))
+      return total + differenceInHours(new Date(entry.end_time), new Date(entry.start_time))
     }, 0) || 0
 
     const standardHours = Math.min(totalHours, 160)
@@ -160,7 +162,8 @@ export function Wages({ timeEntries, date, paymentDetails: currentPaymentDetails
     const taxAmount = totalGross * 0.2
     const niAmount = totalGross * 0.12
     const pensionAmount = totalGross * 0.05
-    const netPay = totalGross - taxAmount - niAmount - pensionAmount
+    const totalDeductions = taxAmount + niAmount + pensionAmount
+    const netPay = totalGross - totalDeductions
 
     const { error: insertError } = await supabase
       .from('payslips')
@@ -207,18 +210,18 @@ export function Wages({ timeEntries, date, paymentDetails: currentPaymentDetails
       setMonthlyPayslips(data)
       // Update the calculated payment details
       setCalculatedPaymentDetails({
-        standardHours: standardHours.toFixed(1),
-        overtimeHours: overtimeHours.toFixed(1),
-        standardPay: standardPay.toFixed(2),
-        overtimePay: overtimePay.toFixed(2),
-        totalGrossPay: totalGross.toFixed(2),
-        incomeTax: taxAmount.toFixed(2),
-        niContribution: niAmount.toFixed(2),
-        pensionContribution: pensionAmount.toFixed(2),
-        finalNetPay: netPay.toFixed(2),
+        standardHours: standardHours,
+        overtimeHours: overtimeHours,
+        standardPay: standardPay,
+        overtimePay: overtimePay,
+        totalGrossPay: totalGross,
+        incomeTax: taxAmount,
+        niContribution: niAmount,
+        pensionContribution: pensionAmount,
+        totalDeductions: totalDeductions,
+        finalNetPay: netPay,
         taxPeriod: new Date().getMonth() + 1,
         taxYear: new Date().getFullYear(),
-        taxCode: '1257L'
       })
     }
   }

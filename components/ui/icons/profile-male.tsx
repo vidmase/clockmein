@@ -1,8 +1,9 @@
 "use client"
 
-import { motion } from 'framer-motion'
+import { motion, SVGMotionProps } from 'framer-motion'
+import * as React from 'react'
 
-export const ProfileMale = (props) => (
+export const ProfileMale = (props: SVGMotionProps<SVGSVGElement>) => (
   <motion.svg 
     xmlns="http://www.w3.org/2000/svg" 
     width="1em" 

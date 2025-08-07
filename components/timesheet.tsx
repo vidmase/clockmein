@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { ChevronLeft, ChevronRight, Calendar, CalendarDays, Briefcase, Clock, FileText, PlusCircle } from "lucide-react"
-import { useProjects } from "@/hooks/useProjects"
+import { useProjects, Project } from "@/hooks/useProjects"
 import { useTimeEntries } from "@/hooks/useTimeEntries"
 import {
   Select,
@@ -18,28 +18,12 @@ import {
 import { calculateHoursFromDuration } from "@/lib/time-calculations"
 import { PDFDownloadLink } from "@react-pdf/renderer"
 import { TimesheetPDFTemplate } from "@/components/timesheet-pdf-template"
-
-interface TimeEntry {
-  id?: string
-  date: string
-  start_time: string
-  end_time: string
-  description: string
-  duration: string
-  break_time: number
-  user_id: string
-  project_id?: string
-  created_by?: string
-  project?: {
-    name: string
-    color: string
-  }
-}
+import { TimeEntry } from "@/types/time-entry"
 
 export function Timesheet() {
   const [currentWeek, setCurrentWeek] = useState(new Date())
   const [selectedProject, setSelectedProject] = useState("all")
-  const [projectsList, setProjectsList] = useState([])
+  const [projectsList, setProjectsList] = useState<Project[]>([])
   const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([])
   const { getProjects } = useProjects()
   const { getTimeEntries } = useTimeEntries()
@@ -129,7 +113,7 @@ export function Timesheet() {
                 <SelectItem key={project.id} value={project.id}>
                   <div className="flex items-center gap-2">
                     <div className={`w-2 h-2 rounded-full bg-${project.color}-500`} />
-                    {project.name} - {project.client}
+                    {project.name}
                   </div>
                 </SelectItem>
               ))}
@@ -151,36 +135,6 @@ export function Timesheet() {
             onToday={() => setCurrentWeek(new Date())}
           />
 
-          <Button 
-            variant="outline" 
-            className="bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-2"
-            asChild
-          >
-            <PDFDownloadLink
-              document={
-                <TimesheetPDFTemplate 
-                  timeEntries={timeEntries}
-                  weekDates={weekDates}
-                  dateRange={{ from: weekStart, to: weekDates[6] }}
-                />
-              }
-              fileName={`timesheet-${format(new Date(), 'yyyy-MM')}.pdf`}
-            >
-              {({ loading }) => (
-                <span className="flex items-center gap-2">
-                  {loading ? (
-                    <span className="animate-pulse">Generating...</span>
-                  ) : (
-                    <>
-                      <FileText className="h-4 w-4" />
-                      <span>Generate PDF</span>
-                    </>
-                  )}
-                </span>
-              )}
-            </PDFDownloadLink>
-          </Button>
-
           <Button variant="outline">
             <PlusCircle className="mr-2 h-4 w-4" />
             Add Entry
@@ -196,35 +150,6 @@ export function Timesheet() {
               Projects
             </div>
             <div className="flex items-center gap-2">
-              <Button 
-                variant="outline" 
-                className="bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-2 h-8"
-                asChild
-              >
-                <PDFDownloadLink
-                  document={
-                    <TimesheetPDFTemplate 
-                      timeEntries={timeEntries}
-                      weekDates={weekDates}
-                      dateRange={{ from: weekStart, to: weekDates[6] }}
-                    />
-                  }
-                  fileName={`timesheet-${format(new Date(), 'yyyy-MM')}.pdf`}
-                >
-                  {({ loading }) => (
-                    <span className="flex items-center gap-2">
-                      {loading ? (
-                        <span className="animate-pulse">Generating...</span>
-                      ) : (
-                        <>
-                          <FileText className="h-4 w-4" />
-                          <span>PDF</span>
-                        </>
-                      )}
-                    </span>
-                  )}
-                </PDFDownloadLink>
-              </Button>
               <Button variant="outline" className="h-8">
                 <PlusCircle className="h-4 w-4" />
                 Add Entry
@@ -285,14 +210,23 @@ export function Timesheet() {
   )
 }
 
-function ProjectRow({ project, weekDates, getProjectHours, getProjectTotalHours }) {
+function ProjectRow({
+  project,
+  weekDates,
+  getProjectHours,
+  getProjectTotalHours,
+}: {
+  project: Project
+  weekDates: Date[]
+  getProjectHours: (projectId: string, date: Date) => string
+  getProjectTotalHours: (projectId: string) => string
+}) {
   return (
     <div className="grid grid-cols-[2fr_repeat(7,1fr)_1fr] hover:bg-slate-50/80 group transition-all">
       <div className="p-4 flex items-center gap-3">
         <div className={`w-1 h-8 rounded-full bg-${project.color}-500 group-hover:scale-y-110 transition-transform`} />
         <div className="flex flex-col">
           <span className="font-medium">{project.name}</span>
-          <span className="text-xs text-muted-foreground">{project.client}</span>
         </div>
       </div>
       {weekDates.map((date) => (
@@ -309,7 +243,7 @@ function ProjectRow({ project, weekDates, getProjectHours, getProjectTotalHours 
   )
 }
 
-function TimeCell({ date, hours }) {
+function TimeCell({ date, hours }: { date: Date; hours: string }) {
   return (
     <div 
       className={cn(

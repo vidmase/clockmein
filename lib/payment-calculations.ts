@@ -2,6 +2,22 @@ import { Employee } from '@/services/employee-service'
 import { startOfMonth, endOfMonth, isWithinInterval } from "date-fns"
 import { calculateMonthlyTax } from "@/utils/salary-calculator"
 
+export type PaymentDetails = {
+  standardHours: number;
+  overtimeHours: number;
+  standardPay: number;
+  overtimePay: number;
+  totalGrossPay: number;
+  incomeTax: number;
+  niContribution: number;
+  pensionContribution: number;
+  totalDeductions: number;
+  finalNetPay: number;
+  taxPeriod: number;
+  taxYear: number;
+};
+
+
 export function calculateMonthlyPayment(
   weeklyHours: number[], 
   selectedMonth: Date = new Date(),
@@ -12,8 +28,8 @@ export function calculateMonthlyPayment(
   const standardHours = Math.min(totalHours, 170)
   const overtimeHours = Math.max(0, totalHours - standardHours)
   
-  const hourlyRate = employee.hourly_rate
-  const overtimeRate = employee.overtime_rate
+  const hourlyRate = employee.hourly_rate || 0
+  const overtimeRate = employee.overtime_rate || 0
   
   const standardPay = standardHours * hourlyRate
   const overtimePay = overtimeHours * overtimeRate

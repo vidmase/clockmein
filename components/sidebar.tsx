@@ -5,7 +5,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Calendar, Clock, FileText, Grid2X2, LineChart, FolderKanban, Receipt, FileSpreadsheet, Users, CalendarDays, CalendarClock, ChevronLeft, Settings, LogOut, User2, Building } from 'lucide-react'
 import { CalendarSidebar } from "@/components/calendar-sidebar"
-import { User as FirebaseUser } from 'firebase/auth'
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -23,17 +22,11 @@ import { useAuth } from "@/components/auth/auth-provider"
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {}
 
-interface ExtendedUser extends FirebaseUser {
-  user_metadata?: {
-    full_name?: string
-  }
-}
-
 export function Sidebar({ className }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const pathname = usePathname()
-  const { user, signOut } = useAuth() as { user: ExtendedUser | null, signOut: () => void }
+  const { user, signOut } = useAuth()
 
   useEffect(() => {
     // Close mobile sidebar on route change
@@ -213,13 +206,13 @@ export function Sidebar({ className }: SidebarProps) {
                 )}
               >
                 <Avatar className="h-6 w-6">
-                  <AvatarImage src={user?.providerData?.[0]?.photoURL} alt={user?.providerData?.[0]?.displayName} /> {/* Access photo URL from provider data */}
-                  <AvatarFallback>{user?.providerData?.[0]?.displayName?.split(' ').map((n: string) => n[0]).join('')}</AvatarFallback> {/* Access display name from provider data with type annotation */}
+                  <AvatarImage src={user?.user_metadata?.avatar_url || undefined} alt={user?.user_metadata?.full_name || ''} />
+                  <AvatarFallback>{user?.user_metadata?.full_name?.split(' ').map((n: string) => n[0]).join('') || 'U'}</AvatarFallback>
                 </Avatar>
                 {!isCollapsed && (
                   <>
                     <div className="flex flex-col items-start text-sm">
-                      <span className="font-medium">{user?.displayName}</span>
+                      <span className="font-medium">{user?.user_metadata?.full_name || 'Anonymous'}</span>
                       <span className="text-xs text-muted-foreground">
                         {user?.email}
                       </span>

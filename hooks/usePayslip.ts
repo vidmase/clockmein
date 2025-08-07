@@ -1,6 +1,6 @@
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { useState } from 'react';
-import { PaymentDetails } from '@/types/payment';
+import { PaymentDetails } from '@/lib/payment-calculations';
 import { PostgrestError } from '@supabase/supabase-js';
 
 export function usePayslip() {
@@ -23,15 +23,15 @@ export function usePayslip() {
           tax_period: paymentDetails.taxPeriod,
           tax_year: paymentDetails.taxYear,
           pay_date: new Date().toISOString(),
-          standard_hours: parseFloat(paymentDetails.standardHours.toFixed(2)),
-          overtime_hours: parseFloat(paymentDetails.overtimeHours.toFixed(2)),
-          standard_pay: parseFloat(paymentDetails.standardPay.toFixed(2)),
-          overtime_pay: parseFloat(paymentDetails.overtimePay.toFixed(2)),
-          total_gross: parseFloat(paymentDetails.totalGrossPay.toFixed(2)),
-          tax_amount: parseFloat(paymentDetails.incomeTax.toFixed(2)),
-          ni_amount: parseFloat(paymentDetails.niContribution.toFixed(2)),
-          pension_amount: parseFloat(paymentDetails.pensionContribution.toFixed(2)),
-          net_pay: parseFloat(paymentDetails.finalNetPay.toFixed(2))
+          standard_hours: paymentDetails.standardHours,
+          overtime_hours: paymentDetails.overtimeHours,
+          standard_pay: paymentDetails.standardPay,
+          overtime_pay: paymentDetails.overtimePay,
+          total_gross: paymentDetails.totalGrossPay,
+          tax_amount: paymentDetails.incomeTax,
+          ni_amount: paymentDetails.niContribution,
+          pension_amount: paymentDetails.pensionContribution,
+          net_pay: paymentDetails.finalNetPay
         }]);
 
       if (error) throw error;

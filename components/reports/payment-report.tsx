@@ -1,16 +1,31 @@
+"use client"
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { motion } from "framer-motion"
-import { Briefcase, Calculator, CreditCard, Receipt, TrendingUp } from "lucide-react"
+import { Briefcase, Calculator, CreditCard, Receipt, TrendingUp, Clock } from "lucide-react"
 import { calculateMonthlyPayment } from "@/lib/payment-calculations"
 import { calculateWeeklyHoursArray } from "@/lib/time-calculations"
 import { TimeEntry } from "@/types/time-entry"
+import { Employee } from "@/services/employee-service"
+import { useState, useEffect } from "react"
+import { employeeService } from "@/services/employee-service"
 
 interface PaymentReportProps {
   timeEntries: TimeEntry[]
 }
 
 export function PaymentReport({ timeEntries }: PaymentReportProps) {
-  if (!timeEntries?.length) {
+  const [employee, setEmployee] = useState<Employee | null>(null)
+
+  useEffect(() => {
+    async function getEmployee() {
+      const user = await employeeService.getCurrentEmployee()
+      setEmployee(user)
+    }
+    getEmployee()
+  }, [])
+
+  if (!timeEntries?.length || !employee) {
     return (
       <Card className="p-6 text-center">
         <p className="text-muted-foreground">No time entries found for this period</p>
@@ -19,7 +34,7 @@ export function PaymentReport({ timeEntries }: PaymentReportProps) {
   }
 
   const weeklyHours = calculateWeeklyHoursArray(timeEntries)
-  const paymentDetails = calculateMonthlyPayment(weeklyHours)
+  const paymentDetails = calculateMonthlyPayment(weeklyHours, new Date(), employee)
 
   return (
     <div className="space-y-6">

@@ -1,5 +1,5 @@
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
-import { Database } from '@/types/supabase'
+import { Database } from '@/types/database'
 import { format } from 'date-fns'
 
 export type Employee = Database['public']['Tables']['employees']['Row']

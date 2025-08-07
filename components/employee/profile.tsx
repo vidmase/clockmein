@@ -77,7 +77,7 @@ export function EmployeeProfile() {
         hire_date: formData.hire_date ? new Date(formData.hire_date).toISOString().split('T')[0] : null,
         date_of_birth: formData.date_of_birth ? new Date(formData.date_of_birth).toISOString().split('T')[0] : null,
         national_insurance: formData.national_insurance,
-        bank_account_details: formData.bank_account
+        bank_account: formData.bank_account
       }
 
       const updatedEmployee = await employeeService.updateEmployee(updateData)

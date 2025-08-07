@@ -70,16 +70,26 @@ const timeOffFormSchema = z.object({
   })
 })
 
+interface TimeOffRequest {
+  id: number;
+  employee: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  type: "paid" | "unpaid";
+  reason: string;
+}
+
 const currentUser = {
   name: "Vidmantas Daugvila",
   totalAnnualLeave: 25,
   usedPaidLeave: 25,
   usedUnpaidLeave: 9,
-  requests: []
+  requests: [] as TimeOffRequest[]
 }
 
 export function TimeOff() {
-  const [timeOffRequests, setTimeOffRequests] = useState(currentUser.requests)
+  const [timeOffRequests, setTimeOffRequests] = useState<TimeOffRequest[]>(currentUser.requests)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
 
   const form = useForm<z.infer<typeof timeOffFormSchema>>({

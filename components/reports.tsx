@@ -11,16 +11,26 @@ import { TimeEntry } from "@/types/time-entry"
 import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Wages } from "./reports/wages"
+import { employeeService, Employee } from "@/services/employee-service"
 
 export function Reports() {
   const [activeView, setActiveView] = useState('overview')
   const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [paymentDetails, setPaymentDetails] = useState<any>(null)
+  const [employee, setEmployee] = useState<Employee | null>(null)
 
   useEffect(() => {
-    async function fetchTimeEntries() {
+    async function fetchData() {
       try {
+        setIsLoading(true)
+        const currentEmployee = await employeeService.getCurrentEmployee()
+        if (!currentEmployee) {
+          setIsLoading(false)
+          return
+        }
+        setEmployee(currentEmployee)
+
         const { data, error } = await supabase
           .from('time_entries')
           .select('*')
@@ -28,20 +38,24 @@ export function Reports() {
 
         if (error) throw error
         setTimeEntries(data || [])
-        
+
         if (data?.length) {
           const weeklyHours = calculateWeeklyHoursArray(data)
-          const details = calculateMonthlyPayment(weeklyHours)
+          const details = calculateMonthlyPayment(
+            weeklyHours,
+            new Date(),
+            currentEmployee
+          )
           setPaymentDetails(details)
         }
       } catch (error) {
-        console.error('Error fetching time entries:', error)
+        console.error('Error fetching data:', error)
       } finally {
         setIsLoading(false)
       }
     }
 
-    fetchTimeEntries()
+    fetchData()
   }, [])
 
   if (isLoading || !paymentDetails) {
@@ -147,7 +161,13 @@ export function Reports() {
           <PaymentReport timeEntries={timeEntries} />
         </>
       ) : (
-        <Wages timeEntries={timeEntries} />
+        <Wages
+          timeEntries={timeEntries}
+          paymentDetails={paymentDetails}
+          date={{ from: new Date(), to: new Date() }}
+          onPayslipGenerated={() => {}}
+          employee={employee}
+        />
       )}
     </div>
   )

@@ -6,7 +6,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { useProjects } from "@/hooks/useProjects"
+import { useProjects, Project } from "@/hooks/useProjects"
 import { useState, useEffect } from "react"
 import { Check, X } from "lucide-react"
 import { toast } from "sonner"
@@ -19,7 +19,7 @@ interface ProjectSelectorProps {
 }
 
 export function ProjectSelector({ value, onSelect, isTemporary }: ProjectSelectorProps) {
-  const [projects, setProjects] = useState([])
+  const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState(value)
   const [showConfirmation, setShowConfirmation] = useState(false)
   const { getProjects } = useProjects()
@@ -59,7 +59,6 @@ export function ProjectSelector({ value, onSelect, isTemporary }: ProjectSelecto
                   style={{ backgroundColor: project.color || '#94a3b8' }}
                 />
                 <span>{project.name}</span>
-                <span className="text-xs text-slate-400">- {project.client}</span>
               </div>
             </SelectItem>
           ))}
@@ -72,12 +71,14 @@ export function ProjectSelector({ value, onSelect, isTemporary }: ProjectSelecto
             variant="ghost"
             className="h-8 w-8"
             onClick={async () => {
-              try {
-                await onSelect(selectedProjectId)
-                toast.success("Time entry saved successfully")
-                setShowConfirmation(false)
-              } catch (error) {
-                toast.error("Failed to save time entry")
+              if (selectedProjectId) {
+                try {
+                  await onSelect(selectedProjectId)
+                  toast.success("Time entry saved successfully")
+                  setShowConfirmation(false)
+                } catch (error) {
+                  toast.error("Failed to save time entry")
+                }
               }
             }}
           >

@@ -15,8 +15,7 @@ export const createClient = () => {
         flowType: 'pkce',
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        persistSession: true,
-        emailRedirectTo: `${origin}/auth/callback`
+        persistSession: true
       }
     }
   )

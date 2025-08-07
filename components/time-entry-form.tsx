@@ -14,6 +14,7 @@ import { Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Calendar, Coffee } from "lucide-react"
+import { TimeEntry } from "@/types/time-entry"
 
 const timeEntrySchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -51,6 +52,10 @@ export function TimeEntryForm({ onSuccess }: { onSuccess?: (entry: TimeEntry) =>
   }
 
   const onSubmit = async (data: z.infer<typeof timeEntrySchema>) => {
+    if (!user) {
+      toast.error("You must be logged in to add a time entry.")
+      return
+    }
     try {
       const duration = calculateDuration(data.start_time, data.end_time, parseInt(data.break_time))
       const entryData = {
@@ -60,7 +65,7 @@ export function TimeEntryForm({ onSuccess }: { onSuccess?: (entry: TimeEntry) =>
         break_time: parseInt(data.break_time),
         description: data.description,
         duration: duration,
-        user_id: user?.id
+        user_id: user.id
       }
 
       const newEntry = await addTimeEntry(entryData)
@@ -186,7 +191,7 @@ export function TimeEntryForm({ onSuccess }: { onSuccess?: (entry: TimeEntry) =>
                   <FormControl>
                     <Checkbox
                       checked={field.value}
-                      onCheckedChange={field.onChange}
+                      onChange={field.onChange}
                     />
                   </FormControl>
                   <FormLabel className="!mt-0 text-xs">Billable time</FormLabel>
