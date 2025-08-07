@@ -27,7 +27,7 @@ export const createClient = (cookieStore: ReturnType<typeof cookies>) => {
         },
         remove(name: string, options: any) {
           try {
-            cookieStore.delete(name)
+            cookieStore.delete(name, options)
           } catch {
             // Cookie removal handled in middleware
           }

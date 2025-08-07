@@ -1,13 +1,14 @@
 import { Document, Page, Text, View, StyleSheet, Font } from '@react-pdf/renderer'
 import { format } from 'date-fns'
-import { calculateDuration, calculateHoursFromDuration } from '@/lib/time-calculations'
-import { TimeEntry } from '@/types/time-entry'
+import { calculateHoursFromDuration } from '@/lib/time-calculations'
 
 Font.register({
   family: 'Roboto',
   src: 'https://cdnjs.cloudflare.com/ajax/libs/ink/3.1.10/fonts/Roboto/roboto-light-webfont.ttf',
   fontWeight: 300
 })
+
+import { TimeEntry } from '@/types/time-entry'
 
 const styles = StyleSheet.create({
   page: {
@@ -133,12 +134,7 @@ interface TimesheetPDFTemplateProps {
 }
 
 export function TimesheetPDFTemplate({ timeEntries, dateRange }: TimesheetPDFTemplateProps) {
-  const entriesWithDuration = timeEntries.map(entry => ({
-    ...entry,
-    duration: calculateDuration(entry.start_time, entry.end_time, entry.break_time),
-  }));
-
-  const totalHours = entriesWithDuration
+  const totalHours = timeEntries
     .reduce((total, entry) => total + calculateHoursFromDuration(entry.duration), 0)
     .toFixed(2)
 
@@ -173,7 +169,7 @@ export function TimesheetPDFTemplate({ timeEntries, dateRange }: TimesheetPDFTem
             <Text style={[styles.cell, styles.headerCell]}>Duration</Text>
           </View>
           
-          {entriesWithDuration.map((entry, index) => (
+          {timeEntries.map((entry, index) => (
             <View key={index} style={[
               styles.tableRow,
               { backgroundColor: index % 2 === 0 ? 'white' : '#f8fafc' }

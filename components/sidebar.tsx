@@ -206,13 +206,13 @@ export function Sidebar({ className }: SidebarProps) {
                 )}
               >
                 <Avatar className="h-6 w-6">
-                  <AvatarImage src={user?.user_metadata?.avatar_url || undefined} alt={user?.user_metadata?.full_name || ''} />
-                  <AvatarFallback>{user?.user_metadata?.full_name?.split(' ').map((n: string) => n[0]).join('') || 'U'}</AvatarFallback>
+                  <AvatarImage src={user?.user_metadata?.avatar_url} alt={user?.user_metadata?.full_name} />
+                  <AvatarFallback>{user?.user_metadata?.full_name?.split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
                 </Avatar>
                 {!isCollapsed && (
                   <>
                     <div className="flex flex-col items-start text-sm">
-                      <span className="font-medium">{user?.user_metadata?.full_name || 'Anonymous'}</span>
+                      <span className="font-medium">{user?.user_metadata.full_name}</span>
                       <span className="text-xs text-muted-foreground">
                         {user?.email}
                       </span>

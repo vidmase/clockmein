@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { toast } from "@/components/ui/use-toast"
+import { toast } from "sonner"
 import { employeeService, Employee } from "@/services/employee-service"
 import { motion } from "framer-motion"
 import { User, Pencil, Save, Mail, Phone, MapPin, Building2, Calendar, Banknote } from "lucide-react"
@@ -77,23 +77,16 @@ export function EmployeeProfile() {
         hire_date: formData.hire_date ? new Date(formData.hire_date).toISOString().split('T')[0] : null,
         date_of_birth: formData.date_of_birth ? new Date(formData.date_of_birth).toISOString().split('T')[0] : null,
         national_insurance: formData.national_insurance,
-        bank_account: formData.bank_account
+        bank_account_details: formData.bank_account
       }
 
       const updatedEmployee = await employeeService.updateEmployee(updateData)
       setEmployee(updatedEmployee)
       setIsEditing(false)
-      toast({
-        title: "Profile Updated",
-        description: "Your employee profile has been updated successfully."
-      })
+      toast.success("Profile Updated")
     } catch (error) {
       console.error('Error updating employee:', error)
-      toast({
-        title: "Error",
-        description: "Failed to update profile. Please try again.",
-        variant: "destructive"
-      })
+      toast.error("Failed to update profile. Please try again.")
     }
   }
 

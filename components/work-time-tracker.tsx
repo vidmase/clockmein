@@ -17,7 +17,7 @@ import { Progress } from "@/components/ui/progress"
 import { 
   getWeekBoundaries,
   calculateWeeklyHours,
-  calculateLastMonthHours,
+  calculateMonthlyHours,
   calculateCurrentMonthHours,
   formatHoursAndMinutes
 } from "@/lib/time-calculations"
@@ -40,30 +40,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
-import { DateRange } from "@/lib/time-calculations"
+import { type DateRange } from "react-day-picker"
 import { Pagination } from "@/components/ui/pagination"
-import { PDFDateSelectionDialog } from "@/components/pdf-date-selection-dialog"
-
-
-interface TimeEntry {
-  id: string
-  user_id: string
-  date: string
-  start_time: string
-  end_time: string
-  description: string
-  duration: string
-  break_time: number
-  project_id?: string
-  project?: {
-    id: string
-    name: string
-    client: string
-    color: string
-  }
-  tags?: string[]
-  status?: 'active' | 'completed'
-}
+import { TimeEntry } from "@/types/time-entry"
 
 const timeEntrySchema = z.object({
   date: z.string(),
@@ -71,20 +50,19 @@ const timeEntrySchema = z.object({
   end_time: z.string(),
   break_time: z.string().default("0"),
   description: z.string().optional(),
+  project_id: z.string().optional(),
 })
 
 export function WorkTimeTracker() {
   const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([])
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null)
   const { user } = useAuth()
-  const { addTimeEntry, getTimeEntries, updateTimeEntry, deleteTimeEntry } = useTimeEntries()
+  const { addTimeEntry, getTimeEntries, deleteTimeEntry } = useTimeEntries()
   const [entryToDelete, setEntryToDelete] = useState<TimeEntry | null>(null)
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined)
   const [currentPage, setCurrentPage] = useState(1)
   const entriesPerPage = 7
   const [selectedRangeHours, setSelectedRangeHours] = useState(0)
-  const [isPDFDialogOpen, setIsPDFDialogOpen] = useState(false)
 
   const today = new Date()
   const weekStart = new Date(today)
@@ -106,14 +84,16 @@ export function WorkTimeTracker() {
   lastMonth.setMonth(lastMonth.getMonth() - 1)
 
   const filteredEntries = useMemo(() => {
-    if (!dateRange?.from) return timeEntries
+    if (!dateRange?.from) {
+      return timeEntries
+    }
+
+    const from = startOfDay(dateRange.from)
+    const to = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from)
 
     return timeEntries.filter(entry => {
       const entryDate = new Date(entry.date)
-      if (dateRange.to) {
-        return isWithinInterval(entryDate, { start: dateRange.from, end: dateRange.to })
-      }
-      return format(entryDate, 'yyyy-MM-dd') === format(dateRange.from, 'yyyy-MM-dd')
+      return isWithinInterval(entryDate, { start: from, end: to })
     })
   }, [timeEntries, dateRange])
 
@@ -154,33 +134,20 @@ export function WorkTimeTracker() {
     }
   }
 
-  const calculateDuration = (startTime: string, endTime: string, breakTime: string) => {
+  const calculateDuration = (startTime: string, endTime: string, breakTime: number) => {
     const start = new Date(`2000/01/01 ${startTime}`)
     const end = new Date(`2000/01/01 ${endTime}`)
     const diff = (end.getTime() - start.getTime()) / 1000 / 60 // Get difference in minutes
-    const breakMinutes = parseInt(breakTime) || 0
-    const totalMinutes = diff - breakMinutes // Subtract break time
+    const totalMinutes = diff - breakTime // Subtract break time
     
     const hours = Math.floor(totalMinutes / 60)
     const minutes = Math.round(totalMinutes % 60)
     return `${hours}h ${minutes}m`
   }
 
-  const handleEdit = (entry: TimeEntry) => {
-    setEditingEntry(entry)
-    form.reset({
-      date: entry.date,
-      start_time: entry.start_time,
-      end_time: entry.end_time,
-      break_time: entry.break_time.toString(),
-      description: entry.description,
-    })
-    setIsDialogOpen(true)
-  }
-
   const onSubmit = async (data: z.infer<typeof timeEntrySchema>) => {
     try {
-      const duration = calculateDuration(data.start_time, data.end_time, parseInt(data.break_time))
+      const duration = calculateDuration(data.start_time, data.end_time, parseInt(data.break_time) || 0)
       
       const entryData = {
         date: data.date,
@@ -299,13 +266,13 @@ export function WorkTimeTracker() {
 
   const calculateWeeklyProgress = (entries: TimeEntry[]) => {
     const weeklyGoal = 40 // Assuming a weekly goal of 40 hours
-    const weeklyHours = calculateWeeklyHours(entries)
+    const weeklyHours = parseFloat(calculateWeeklyHours(entries))
     return (weeklyHours / weeklyGoal) * 100
   }
 
   const calculateRemainingHours = (entries: TimeEntry[]) => {
     const weeklyGoal = 40 // Assuming a weekly goal of 40 hours
-    const weeklyHours = calculateWeeklyHours(entries)
+    const weeklyHours = parseFloat(calculateWeeklyHours(entries))
     const remainingHours = weeklyGoal - weeklyHours
     return remainingHours.toFixed(2)
   }
@@ -464,8 +431,8 @@ export function WorkTimeTracker() {
 
   const calculateDailyProgress = (entries: TimeEntry[]) => {
     const dailyGoal = 8 // Standard 8-hour workday
-    const todayHours = calculateTodayHours(entries)
-    return Math.min((parseFloat(todayHours) / dailyGoal) * 100, 100)
+    const todayHours = parseFloat(calculateTodayHours(entries))
+    return Math.min((todayHours / dailyGoal) * 100, 100)
   } // Calculate progress towards daily goal
 
   const handleDeleteClick = (entry: TimeEntry) => {
@@ -649,26 +616,6 @@ export function WorkTimeTracker() {
     return `${format(monthStart, 'MMM d')} - ${format(monthEnd, 'MMM d')}`
   }
 
-  const calculateLastMonthHours = (entries: TimeEntry[]) => {
-    const today = new Date()
-    const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-    const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0)
-
-    const monthEntries = entries.filter(entry => {
-      const entryDate = new Date(entry.date)
-      return entryDate >= lastMonthStart && entryDate <= lastMonthEnd
-    })
-
-    return monthEntries.reduce((total, entry) => {
-      const [hours, minutesPart] = entry.duration.split('h ')
-      const minutes = parseInt(minutesPart.replace('m', ''))
-      const totalMinutes = (parseInt(hours) * 60) + minutes
-      
-      const breakTime = entry.break_time || 0
-      return total + ((totalMinutes - breakTime) / 60)
-    }, 0)
-  }
-
   const getWorkingDaysLastMonth = () => {
     const today = new Date()
     const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1)
@@ -698,12 +645,12 @@ export function WorkTimeTracker() {
   const calculateSelectedRangeHours = (entries: TimeEntry[], dateRange: DateRange | undefined) => {
     if (!dateRange?.from) return 0
 
+    const from = startOfDay(dateRange.from)
+    const to = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from)
+
     const filteredEntries = entries.filter(entry => {
       const entryDate = new Date(entry.date)
-      if (dateRange.to) {
-        return entryDate >= dateRange.from && entryDate <= dateRange.to
-      }
-      return entryDate.toDateString() === dateRange.from.toDateString()
+      return isWithinInterval(entryDate, { start: from, end: to })
     })
 
     return filteredEntries.reduce((total, entry) => {
@@ -838,7 +785,7 @@ export function WorkTimeTracker() {
                     {calculateLastWeekHours(filteredEntries)}h
                   </div>
                   <Progress 
-                    value={calculateLastWeekHours(filteredEntries) / (8 * getWorkingDaysLastWeek()) * 100} 
+                    value={parseFloat(calculateLastWeekHours(filteredEntries)) / (8 * getWorkingDaysLastWeek()) * 100}
                     className="mt-2 h-1 bg-amber-100" 
                   />
                 </div>
@@ -863,7 +810,7 @@ export function WorkTimeTracker() {
                     {calculateCurrentMonthHours(filteredEntries)}h
                   </div>
                   <Progress 
-                    value={calculateCurrentMonthHours(filteredEntries) / (8 * getWorkingDaysInCurrentMonth()) * 100} 
+                    value={parseFloat(calculateCurrentMonthHours(filteredEntries)) / (8 * getWorkingDaysInCurrentMonth()) * 100}
                     className="mt-2 h-1 bg-purple-100" 
                   />
                 </div>
@@ -885,10 +832,10 @@ export function WorkTimeTracker() {
               <CardContent className="p-4 pt-2 flex-grow flex flex-col justify-between">
                 <div>
                   <div className="text-2xl font-bold text-violet-900">
-                    {calculateLastMonthHours(filteredEntries)}h
+                    {calculateMonthlyHours(filteredEntries, lastMonth)}h
                   </div>
                   <Progress 
-                    value={calculateLastMonthHours(filteredEntries) / (8 * getWorkingDaysLastMonth()) * 100} 
+                    value={parseFloat(calculateMonthlyHours(filteredEntries, lastMonth)) / (8 * getWorkingDaysLastMonth()) * 100}
                     className="mt-2 h-1 bg-violet-100" 
                   />
                 </div>
@@ -911,7 +858,7 @@ export function WorkTimeTracker() {
                     {formatHoursAndMinutes(calculateDailyAverage(filteredEntries))}
                   </div>
                   <Progress 
-                    value={calculateTodayHours(filteredEntries) / 8 * 100} 
+                    value={parseFloat(calculateTodayHours(filteredEntries)) / 8 * 100}
                     className="mt-2 h-1 bg-emerald-100" 
                   />
                 </div>
@@ -958,14 +905,6 @@ export function WorkTimeTracker() {
 
         <div className="mt-6">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mb-4 px-3">
-            <Button
-              variant="outline"
-              className="w-full sm:w-auto bg-indigo-600 text-white hover:bg-indigo-700"
-              onClick={() => setIsPDFDialogOpen(true)}
-            >
-              <FileText className="h-4 w-4 mr-2" />
-              Generate PDF
-            </Button>
             <Button onClick={() => setIsDialogOpen(true)} className="w-full sm:w-auto bg-primary hover:bg-primary/90">
               <Plus className="h-4 w-4 mr-2" />
               Add Entry
@@ -1013,14 +952,6 @@ export function WorkTimeTracker() {
                       <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 font-semibold">{entry.break_time}m</span>
                     </div>
                     <div className="flex items-center justify-end gap-2 col-span-3 mt-3">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-slate-600 hover:text-blue-600 hover:bg-blue-50/80"
-                        onClick={() => handleEdit(entry)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -1132,22 +1063,6 @@ export function WorkTimeTracker() {
                         </TableCell>
                         <TableCell className="text-right pr-6 py-3">
                           <div className="flex items-center justify-end gap-2">
-                            <HoverCard>
-                              <HoverCardTrigger asChild>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-8 w-8 text-slate-600 hover:text-blue-600 hover:bg-blue-50/80 transition-all"
-                                  onClick={() => handleEdit(entry)}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                              </HoverCardTrigger>
-                              <HoverCardContent className="w-auto p-2">
-                                <p className="text-xs font-medium">Edit Entry</p>
-                              </HoverCardContent>
-                            </HoverCard>
-
                             <HoverCard>
                               <HoverCardTrigger asChild>
                                 <Button 
@@ -1298,12 +1213,6 @@ export function WorkTimeTracker() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <PDFDateSelectionDialog
-        open={isPDFDialogOpen}
-        onOpenChange={setIsPDFDialogOpen}
-        timeEntries={timeEntries}
-      />
     </div>
   )
 }

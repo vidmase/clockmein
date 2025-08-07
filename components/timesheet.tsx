@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { ChevronLeft, ChevronRight, Calendar, CalendarDays, Briefcase, Clock, FileText, PlusCircle } from "lucide-react"
-import { useProjects, Project } from "@/hooks/useProjects"
+import { useProjects } from "@/hooks/useProjects"
 import { useTimeEntries } from "@/hooks/useTimeEntries"
 import {
   Select,
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select"
 import { calculateHoursFromDuration } from "@/lib/time-calculations"
 import { PDFDownloadLink } from "@react-pdf/renderer"
+import { Project } from "@/hooks/useProjects"
 import { TimesheetPDFTemplate } from "@/components/timesheet-pdf-template"
 import { TimeEntry } from "@/types/time-entry"
 
@@ -135,6 +136,24 @@ export function Timesheet() {
             onToday={() => setCurrentWeek(new Date())}
           />
 
+          <Button
+            variant="outline"
+            className="bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-2"
+            asChild
+          >
+            <PDFDownloadLink
+              document={
+                <TimesheetPDFTemplate
+                  timeEntries={timeEntries}
+                  dateRange={{ from: weekStart, to: weekDates[6] }}
+                />
+              }
+              fileName={`timesheet-${format(new Date(), 'yyyy-MM')}.pdf`}
+            >
+              Generate PDF
+            </PDFDownloadLink>
+          </Button>
+
           <Button variant="outline">
             <PlusCircle className="mr-2 h-4 w-4" />
             Add Entry
@@ -150,6 +169,23 @@ export function Timesheet() {
               Projects
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                className="bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-2 h-8"
+                asChild
+              >
+                <PDFDownloadLink
+                  document={
+                    <TimesheetPDFTemplate
+                      timeEntries={timeEntries}
+                      dateRange={{ from: weekStart, to: weekDates[6] }}
+                    />
+                  }
+                  fileName={`timesheet-${format(new Date(), 'yyyy-MM')}.pdf`}
+                >
+                  PDF
+                </PDFDownloadLink>
+              </Button>
               <Button variant="outline" className="h-8">
                 <PlusCircle className="h-4 w-4" />
                 Add Entry
@@ -210,17 +246,14 @@ export function Timesheet() {
   )
 }
 
-function ProjectRow({
-  project,
-  weekDates,
-  getProjectHours,
-  getProjectTotalHours,
-}: {
-  project: Project
-  weekDates: Date[]
-  getProjectHours: (projectId: string, date: Date) => string
-  getProjectTotalHours: (projectId: string) => string
-}) {
+interface ProjectRowProps {
+  project: Project;
+  weekDates: Date[];
+  getProjectHours: (projectId: string, date: Date) => string;
+  getProjectTotalHours: (projectId: string) => string;
+}
+
+function ProjectRow({ project, weekDates, getProjectHours, getProjectTotalHours }: ProjectRowProps) {
   return (
     <div className="grid grid-cols-[2fr_repeat(7,1fr)_1fr] hover:bg-slate-50/80 group transition-all">
       <div className="p-4 flex items-center gap-3">
@@ -243,7 +276,12 @@ function ProjectRow({
   )
 }
 
-function TimeCell({ date, hours }: { date: Date; hours: string }) {
+interface TimeCellProps {
+  date: Date;
+  hours: string;
+}
+
+function TimeCell({ date, hours }: TimeCellProps) {
   return (
     <div 
       className={cn(

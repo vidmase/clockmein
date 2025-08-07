@@ -70,6 +70,14 @@ const timeOffFormSchema = z.object({
   })
 })
 
+const currentUser = {
+  name: "Vidmantas Daugvila",
+  totalAnnualLeave: 25,
+  usedPaidLeave: 25,
+  usedUnpaidLeave: 9,
+  requests: []
+}
+
 interface TimeOffRequest {
   id: number;
   employee: string;
@@ -78,14 +86,6 @@ interface TimeOffRequest {
   status: string;
   type: "paid" | "unpaid";
   reason: string;
-}
-
-const currentUser = {
-  name: "Vidmantas Daugvila",
-  totalAnnualLeave: 25,
-  usedPaidLeave: 25,
-  usedUnpaidLeave: 9,
-  requests: [] as TimeOffRequest[]
 }
 
 export function TimeOff() {

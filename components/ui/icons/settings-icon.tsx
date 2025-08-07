@@ -1,7 +1,7 @@
 "use client"
 
 import { motion, SVGMotionProps } from 'framer-motion'
-import * as React from 'react'
+import React from 'react'
 
 export const Settings = ({ ...props }: SVGMotionProps<SVGSVGElement>) => ( //Define Settings component with typed props
   <motion.svg

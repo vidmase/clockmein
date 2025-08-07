@@ -12,7 +12,6 @@ const navigation = [
   { name: 'Time Tracking', href: '/dashboard/time', icon: Clock },
   { name: 'Projects', href: '/dashboard/projects', icon: Briefcase },
   { name: 'Team', href: '/dashboard/team', icon: Users },
-  { name: 'Reports', href: '/dashboard/reports', icon: BarChart2 },
   { 
     name: 'Management',
     icon: FolderOpen,

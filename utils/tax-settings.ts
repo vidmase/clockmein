@@ -1,5 +1,4 @@
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
-import { PaymentDetails } from '@/lib/payment-calculations';
 
 export async function getUserTaxSettings() {
   const supabase = createClientComponentClient();

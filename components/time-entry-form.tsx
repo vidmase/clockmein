@@ -53,7 +53,7 @@ export function TimeEntryForm({ onSuccess }: { onSuccess?: (entry: TimeEntry) =>
 
   const onSubmit = async (data: z.infer<typeof timeEntrySchema>) => {
     if (!user) {
-      toast.error("You must be logged in to add a time entry.")
+      toast.error("You must be logged in to add a time entry")
       return
     }
     try {
