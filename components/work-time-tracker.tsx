@@ -975,24 +975,25 @@ export function WorkTimeTracker() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-xs mt-3">
-                    <div className="flex flex-col items-start">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Start</span>
+                  <div className="flex flex-wrap items-center gap-4 text-xs mt-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Start:</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-green-100 text-green-700 px-2 py-0.5 font-semibold">
                         {entry.start_time.split(':').slice(0, 2).join(':')}
                       </span>
                     </div>
-                    <div className="flex flex-col items-start">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-400">End</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] uppercase tracking-wide text-slate-400">End:</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-red-100 text-red-700 px-2 py-0.5 font-semibold">
                         {entry.end_time.split(':').slice(0, 2).join(':')}
                       </span>
                     </div>
-                    <div className="flex flex-col items-start">
-                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Break</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] uppercase tracking-wide text-slate-400">Break:</span>
                       <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 font-semibold">{entry.break_time}m</span>
                     </div>
-                    <div className="flex items-center justify-end gap-2 col-span-3 mt-3">
+                  </div>
+                  <div className="flex items-center justify-end gap-2 mt-3">
                       <Button
                         variant="ghost"
                         size="icon"
